@@ -21,13 +21,14 @@ export const SUFIJO_PRECIO: Record<TipoPlan, string> = {
 };
 
 /** Módulos premium que dependen del plan; el resto va incluido en todas las ediciones. */
-export type ModuloPremium = 'clases' | 'ventas' | 'inventario' | 'roles';
+export type ModuloPremium = 'clases' | 'ventas' | 'inventario' | 'roles' | 'whatsapp';
 
 export const MODULOS_PREMIUM: { id: ModuloPremium; nombre: string; descripcion: string }[] = [
   { id: 'clases', nombre: 'Clases con cupo', descripcion: 'Agenda semanal, reservas, lista de espera y asistencia.' },
   { id: 'ventas', nombre: 'Punto de venta', descripcion: 'Venta de productos con código de barras y ticket.' },
   { id: 'inventario', nombre: 'Inventario', descripcion: 'Productos, stock, entradas, salidas y kardex.' },
   { id: 'roles', nombre: 'Roles y permisos', descripcion: 'Roles personalizados con permisos por módulo.' },
+  { id: 'whatsapp', nombre: 'WhatsApp', descripcion: 'Recordatorios a socios y recibos digitales enviados por WhatsApp.' },
 ];
 
 /** Lo que incluyen TODAS las ediciones (se muestra en la página pública). */
