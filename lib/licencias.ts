@@ -43,6 +43,7 @@ export interface Plan {
   esta_disponible: boolean;
   modulos: ModuloPremium[];
   max_usuarios: number | null;          // null = ilimitados
+  max_estaciones?: number;              // computadoras adicionales conectadas al servidor (0 = solo una)
   meses_actualizaciones: number | null; // null = mientras la licencia esté vigente
   incluye_soporte: boolean;
 }
@@ -75,8 +76,9 @@ export interface Licencia {
   version_app: string | null;
   equipo_nombre: string | null;
   actualizaciones_hasta: string | null;
+  estaciones_extra?: number;            // computadoras compradas aparte (se suman a las del plan)
   clientes: { nombre_empresa: string; telefono: string | null } | null;
-  planes: { nombre: string; tipo_plan: TipoPlan; precio: number; meses_actualizaciones: number | null } | null;
+  planes: { nombre: string; tipo_plan: TipoPlan; precio: number; meses_actualizaciones: number | null; max_estaciones?: number } | null;
 }
 
 /** Igual que la Edge Function: fecha manual > meses desde la emisión > vigencia de la licencia. */

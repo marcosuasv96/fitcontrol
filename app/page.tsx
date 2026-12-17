@@ -242,6 +242,7 @@ export default function LandingPage() {
                         // Sin la columna (antes de ejecutar 02_ediciones_y_modulos.sql) no se tacha nada
                         ...MODULOS_PREMIUM.map((m) => ({ nombre: m.nombre, incluido: plan.modulos === undefined || plan.modulos.includes(m.id) })),
                         { nombre: plan.max_usuarios ? `Hasta ${plan.max_usuarios} usuarios` : 'Usuarios ilimitados', incluido: true },
+                        { nombre: plan.max_estaciones ? `${plan.max_estaciones + 1} computadoras conectadas` : '1 computadora', incluido: true },
                         { nombre: textoActualizaciones(plan) + (plan.incluye_soporte ? ' y soporte' : ''), incluido: plan.meses_actualizaciones !== 0 },
                       ].map((f) => (
                         <li key={f.nombre} className={cx('flex items-start gap-2', !f.incluido && 'opacity-45 line-through')}>

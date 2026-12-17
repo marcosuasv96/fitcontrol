@@ -112,6 +112,10 @@ export default function PlanesPage() {
                     {p.max_usuarios ? `Hasta ${p.max_usuarios} usuarios` : 'Usuarios ilimitados'}
                   </li>
                   <li className="flex items-center gap-2 text-tinta-900">
+                    <IconoUsuarios className="w-4 h-4 text-slate-400 shrink-0" />
+                    {p.max_estaciones ? `${p.max_estaciones + 1} computadoras conectadas` : '1 computadora'}
+                  </li>
+                  <li className="flex items-center gap-2 text-tinta-900">
                     <IconoRenovar className="w-4 h-4 text-slate-400 shrink-0" />
                     {textoActualizaciones(p)}{p.incluye_soporte ? ' y soporte' : ''}
                   </li>
@@ -149,6 +153,7 @@ function FormularioPlan({ plan, onCerrar, onGuardado }: { plan?: Plan; onCerrar:
   // Edición: por defecto un plan nuevo incluye todo (Pro)
   const [modulos, setModulos] = useState<ModuloPremium[]>(plan?.modulos ?? MODULOS_PREMIUM.map((m) => m.id));
   const [maxUsuarios, setMaxUsuarios] = useState(plan?.max_usuarios ? String(plan.max_usuarios) : '');
+  const [maxEstaciones, setMaxEstaciones] = useState(String(plan?.max_estaciones ?? (plan ? 0 : 1)));
   const [mesesActualizaciones, setMesesActualizaciones] = useState(
     plan?.meses_actualizaciones != null ? String(plan.meses_actualizaciones) : (plan ? '' : ''));
   const [soporte, setSoporte] = useState(plan?.incluye_soporte ?? true);
@@ -172,12 +177,14 @@ function FormularioPlan({ plan, onCerrar, onGuardado }: { plan?: Plan; onCerrar:
     if (usuarios !== null && (!Number.isInteger(usuarios) || usuarios < 1)) { setError('Los usuarios deben ser un número entero mayor a 0, o déjalo vacío para ilimitados.'); return; }
     const meses = mesesActualizaciones.trim() === '' ? null : Number(mesesActualizaciones);
     if (meses !== null && (!Number.isInteger(meses) || meses < 0)) { setError('Los meses de actualizaciones deben ser un número entero, o déjalo vacío.'); return; }
+    const estaciones = maxEstaciones.trim() === '' ? 0 : Number(maxEstaciones);
+    if (!Number.isInteger(estaciones) || estaciones < 0 || estaciones > 50) { setError('Las computadoras adicionales deben ser un número entero de 0 a 50.'); return; }
     if (tipo === 'permanente' && meses === null) { setError('Un plan permanente debe indicar cuántos meses de actualizaciones incluye (por ejemplo 12).'); return; }
     setGuardando(true);
     setError('');
     const datos = {
       nombre: nombre.trim(), precio: valor, tipo_plan: tipo, descripcion: descripcion.trim() || null,
-      modulos, max_usuarios: usuarios, meses_actualizaciones: meses, incluye_soporte: soporte,
+      modulos, max_usuarios: usuarios, meses_actualizaciones: meses, incluye_soporte: soporte, max_estaciones: estaciones,
     };
     const { error } = plan
       ? await supabase.from('planes').update(datos).eq('id', plan.id)
@@ -244,6 +251,9 @@ function FormularioPlan({ plan, onCerrar, onGuardado }: { plan?: Plan; onCerrar:
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <Campo etiqueta="Usuarios activos" ayuda="Vacío = ilimitados. Lite: 2.">
             {(id) => <Entrada id={id} type="number" inputMode="numeric" min="1" step="1" value={maxUsuarios} onChange={(e) => setMaxUsuarios(e.target.value)} placeholder="Ilimitados" />}
+          </Campo>
+          <Campo etiqueta="Computadoras adicionales (estaciones)" ayuda="Se conectan a la PC principal. Lite: 0. Pro y Vitalicio: 1.">
+            {(id) => <Entrada id={id} type="number" inputMode="numeric" min="0" max="50" step="1" value={maxEstaciones} onChange={(e) => setMaxEstaciones(e.target.value)} placeholder="0" />}
           </Campo>
           <Campo etiqueta="Meses de actualizaciones" ayuda={tipo === 'permanente' ? 'Contados desde la emisión. Vitalicio: 12.' : 'Vacío = mientras la licencia esté vigente.'}>
             {(id) => <Entrada id={id} type="number" inputMode="numeric" min="0" step="1" value={mesesActualizaciones} onChange={(e) => setMesesActualizaciones(e.target.value)} placeholder="Mientras esté vigente" />}

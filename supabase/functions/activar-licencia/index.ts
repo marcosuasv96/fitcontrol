@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
 
   const { data: lic, error } = await supabase
     .from("licencias")
-    .select("id, clave_licencia, esta_activa, fecha_emision, fecha_expiracion, hardware_id, cliente_id, plan_id, actualizaciones_hasta")
+    .select("id, clave_licencia, esta_activa, fecha_emision, fecha_expiracion, hardware_id, cliente_id, plan_id, actualizaciones_hasta, estaciones_extra")
     .eq("clave_licencia", clave)
     .maybeSingle();
 
@@ -118,10 +118,11 @@ Deno.serve(async (req) => {
   let maxUsuarios: number | null = null;
   let mesesActualizaciones: number | null = null;
   let incluyeSoporte = false;
+  let maxEstaciones = 0;
   if (lic.plan_id != null) {
     const { data, error: errPlan } = await supabase
       .from("planes")
-      .select("nombre, modulos, max_usuarios, meses_actualizaciones, incluye_soporte")
+      .select("nombre, modulos, max_usuarios, meses_actualizaciones, incluye_soporte, max_estaciones")
       .eq("id", lic.plan_id)
       .maybeSingle();
     // Si falla (p. ej. falta ejecutar 02_ediciones_y_modulos.sql) mejor no firmar que degradar al cliente
@@ -131,7 +132,10 @@ Deno.serve(async (req) => {
     maxUsuarios = data?.max_usuarios ?? null;
     mesesActualizaciones = data?.meses_actualizaciones ?? null;
     incluyeSoporte = data?.incluye_soporte ?? false;
+    maxEstaciones = data?.max_estaciones ?? 0;
   }
+  // Estaciones compradas aparte para esta licencia (p. ej. una tercera computadora)
+  maxEstaciones += Math.max(0, Number(lic.estaciones_extra ?? 0) || 0);
 
   // Hasta cuándo recibe versiones nuevas: fecha manual de la licencia > meses desde la emisión > vigencia
   let actualizacionesHasta = expiracion;
@@ -155,6 +159,7 @@ Deno.serve(async (req) => {
     usr: maxUsuarios ?? 0,                            // 0 = usuarios ilimitados
     upd: Math.floor(actualizacionesHasta.getTime() / 1000),
     sop: incluyeSoporte,
+    est: maxEstaciones,                               // computadoras adicionales (estaciones) permitidas
   });
 
   await registrar(vincular ? "ACTIVACION" : "VALIDACION");
