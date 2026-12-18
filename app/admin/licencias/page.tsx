@@ -6,7 +6,7 @@ import { useSesion } from '@/lib/sesion';
 import { useAvisos } from '@/components/avisos';
 import {
   type Licencia, type Plan, type EstadoLicencia, calcularExpiracion, diasRestantes, estadoDe, PRESENTACION_ESTADO,
-  NOMBRES_TIPO_PLAN, formatoFecha, formatoDinero, aInputFecha, haceCuanto, generarSerial, enlaceWhatsApp, mensajeEntregaLicencia, actualizacionesHasta,
+  NOMBRES_TIPO_PLAN, formatoFecha, formatoDinero, aInputFecha, haceCuanto, generarSerial, enlaceWhatsApp, mensajeEntregaLicencia, actualizacionesHasta, PRECIO_COMPUTADORA_EXTRA, cobroPorPeriodo,
 } from '@/lib/licencias';
 import {
   Boton, BotonIcono, Tarjeta, Insignia, EncabezadoPagina, EstadoVacio, Esqueleto, Modal, Campo, Entrada, Selector, Interruptor, Alerta, clasesBoton, cx,
@@ -38,6 +38,13 @@ const TEXTO_EVENTO: Record<string, string> = {
   LICENCIA_VENCIDA: 'Rechazada: vencida',
   LICENCIA_BLOQUEADA: 'Rechazada: suspendida',
 };
+
+/** «Cobra $798: plan $649 + 1 computadora extra $149.» */
+function textoCobro(l: Licencia) {
+  const c = cobroPorPeriodo(l);
+  if (!c.extras || !c.porExtra) return `Cobra ${formatoDinero(c.plan)}.`;
+  return `Cobra ${formatoDinero(c.total)}: plan ${formatoDinero(c.plan)} + ${c.extras} ${c.extras === 1 ? 'computadora extra' : 'computadoras extra'} ${formatoDinero(c.extras * c.porExtra)}.`;
+}
 
 export default function LicenciasPage() {
   const { puedeEditar, puedeBorrar } = useSesion();
@@ -133,7 +140,7 @@ export default function LicenciasPage() {
     const nueva = calcularExpiracion(l.planes.tipo_plan, actual > new Date() ? actual : new Date());
     const ok = await confirmar({
       titulo: 'Renovar licencia',
-      mensaje: `Se sumará un periodo ${NOMBRES_TIPO_PLAN[l.planes.tipo_plan].toLowerCase()} (${formatoDinero(Number(l.planes.precio))}).\n\nNuevo término: ${formatoFecha(nueva.toISOString())}\n\nLa PC del cliente tomará la nueva fecha en su próxima validación.`,
+      mensaje: `Se sumará un periodo ${NOMBRES_TIPO_PLAN[l.planes.tipo_plan].toLowerCase()}.\n\n${textoCobro(l)}\n\nNuevo término: ${formatoFecha(nueva.toISOString())}\n\nLa PC del cliente tomará la nueva fecha en su próxima validación.`,
       textoConfirmar: 'Renovar',
     });
     if (ok) await actualizar(l.id, { fecha_expiracion: nueva.toISOString(), esta_activa: true }, `Renovada hasta ${formatoFecha(nueva.toISOString())}`);
@@ -156,9 +163,15 @@ export default function LicenciasPage() {
   const cambiarEstacionesExtra = async (l: Licencia, delta: 1 | -1) => {
     const extra = Math.max(0, (l.estaciones_extra ?? 0) + delta);
     const total = 1 + (l.planes?.max_estaciones ?? 0) + extra;
+    const tipo = l.planes?.tipo_plan;
+    const precio = tipo ? PRECIO_COMPUTADORA_EXTRA[tipo] : 0;
+    const cobro = !tipo ? ''
+      : delta < 0 ? (tipo === 'permanente' ? '\n\nEl pago único de la computadora extra no se reembolsa automáticamente.' : `\n\nDesde la próxima renovación se cobrará ${formatoDinero(cobroPorPeriodo({ planes: l.planes, estaciones_extra: extra }).total)} por periodo.`)
+      : tipo === 'permanente' ? `\n\nCobra ${formatoDinero(precio)} (pago único) antes de agregarla.`
+      : `\n\nCobra ${formatoDinero(precio)} por la computadora extra en este periodo. En cada renovación se cobrará ${formatoDinero(cobroPorPeriodo({ planes: l.planes, estaciones_extra: extra }).total)} (${NOMBRES_TIPO_PLAN[tipo].toLowerCase()}).`;
     const ok = await confirmar({
       titulo: delta > 0 ? 'Agregar computadora' : 'Quitar computadora',
-      mensaje: `${l.clientes?.nombre_empresa ?? 'El cliente'} podrá usar FitControl en ${total} ${total === 1 ? 'computadora' : 'computadoras'} (la principal y ${total - 1} ${total - 1 === 1 ? 'estación' : 'estaciones'}).\n\nLa PC principal lo toma en su próxima validación o con «Validar ahora».`,
+      mensaje: `${l.clientes?.nombre_empresa ?? 'El cliente'} podrá usar FitControl en ${total} ${total === 1 ? 'computadora' : 'computadoras'} (la principal y ${total - 1} ${total - 1 === 1 ? 'estación' : 'estaciones'}).${cobro}\n\nLa PC principal lo toma en su próxima validación o con «Validar ahora».${delta < 0 ? ' Si hay más estaciones conectadas que lugares, queda fuera la que lleva más tiempo sin conectarse.' : ''}`,
       textoConfirmar: delta > 0 ? 'Agregar' : 'Quitar',
     });
     if (ok) await actualizar(l.id, { estaciones_extra: extra }, `${total} computadoras permitidas`);
@@ -447,7 +460,10 @@ function PanelDetalle({ licencia: l, onCerrar, puedeEditar, puedeBorrar, onRenov
             const plan = l.planes?.max_estaciones ?? 0, extra = l.estaciones_extra ?? 0;
             return `${1 + plan + extra}${extra ? ` (${extra} extra)` : ''}`;
           })()}</Dato>
-          <Dato titulo="Precio del plan">{l.planes ? formatoDinero(Number(l.planes.precio)) : '—'}</Dato>
+          <Dato titulo={l.planes?.tipo_plan === 'permanente' ? 'Precio del plan' : 'Cobro por periodo'}>{l.planes ? (() => {
+            const c = cobroPorPeriodo(l);
+            return c.extras && c.porExtra ? `${formatoDinero(c.total)} (incluye ${c.extras} extra)` : formatoDinero(c.plan);
+          })() : '—'}</Dato>
           <Dato titulo="Actualizaciones hasta">{esPermanente(l) || l.actualizaciones_hasta
             ? formatoFecha(actualizacionesHasta(l).toISOString())
             : 'Mientras esté vigente'}</Dato>

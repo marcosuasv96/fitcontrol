@@ -81,6 +81,23 @@ export interface Licencia {
   planes: { nombre: string; tipo_plan: TipoPlan; precio: number; meses_actualizaciones: number | null; max_estaciones?: number } | null;
 }
 
+/**
+ * Precio de cada computadora extra (estación) según la vigencia del plan: $149 al mes; el anual con 2 meses
+ * gratis, como los planes; en Vitalicio (permanente) es un solo pago al agregarla.
+ */
+export const PRECIO_COMPUTADORA_EXTRA: Record<TipoPlan, number> = {
+  mensual: 149, trimestral: 447, semestral: 894, anual: 1490, permanente: 2490,
+};
+
+/** Lo que se cobra en cada renovación: plan + computadoras extra (en Vitalicio las extra no se renuevan). */
+export function cobroPorPeriodo(l: Pick<Licencia, 'planes' | 'estaciones_extra'>) {
+  const plan = Number(l.planes?.precio ?? 0);
+  const extras = l.estaciones_extra ?? 0;
+  const tipo = l.planes?.tipo_plan;
+  const porExtra = tipo && tipo !== 'permanente' ? PRECIO_COMPUTADORA_EXTRA[tipo] : 0;
+  return { plan, extras, porExtra, total: plan + extras * porExtra };
+}
+
 /** Igual que la Edge Function: fecha manual > meses desde la emisión > vigencia de la licencia. */
 export function actualizacionesHasta(l: Pick<Licencia, 'actualizaciones_hasta' | 'fecha_emision' | 'fecha_expiracion' | 'planes'>) {
   if (l.actualizaciones_hasta) return new Date(l.actualizaciones_hasta);
