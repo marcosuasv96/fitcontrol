@@ -7,8 +7,8 @@ import { supabase } from '@/lib/supabase';
 import { type Plan, NOMBRES_TIPO_PLAN, SUFIJO_PRECIO, MODULOS_BASE, MODULOS_PREMIUM, formatoDinero, textoActualizaciones } from '@/lib/licencias';
 import { clasesBoton, cx } from '@/components/ui';
 import {
-  IconoUsuarios, IconoCredencial, IconoCaja, IconoCarrito, IconoGrafica, IconoEscudo, IconoWifiOff, IconoComputadora,
-  IconoCheck, IconoMenu, IconoCerrar, IconoWhatsApp, IconoChevron, IconoDescarga, IconoLlave, IconoReloj,
+  IconoUsuarios, IconoCredencial, IconoCaja, IconoCarrito, IconoEscudo, IconoWifiOff, IconoComputadora,
+  IconoCheck, IconoMenu, IconoCerrar, IconoWhatsApp, IconoChevron, IconoDescarga, IconoLlave, IconoCalendario,
 } from '@/components/iconos';
 
 const WHATSAPP = '523316919113';
@@ -16,6 +16,7 @@ const enlaceWA = (texto: string) => `https://wa.me/${WHATSAPP}?text=${encodeURIC
 const MENSAJE_GENERAL = 'Hola, me interesa recibir más información sobre el sistema FitControl.';
 
 const NAV = [
+  { href: '#programa', texto: 'El programa' },
   { href: '#funciones', texto: 'Funciones' },
   { href: '#como-empezar', texto: 'Cómo empezar' },
   { href: '#precios', texto: 'Precios' },
@@ -23,12 +24,12 @@ const NAV = [
 ];
 
 const FUNCIONES: { Icono: ComponentType<{ className?: string }>; titulo: string; texto: string }[] = [
-  { Icono: IconoUsuarios, titulo: 'Socios y membresías', texto: 'Expediente con foto, historial de pagos, renovaciones y avisos de cumpleaños.' },
-  { Icono: IconoCredencial, titulo: 'Credenciales con código de barras', texto: 'Imprime credenciales con tu logo en 3 plantillas: clásica, horizontal o deportiva.' },
-  { Icono: IconoReloj, titulo: 'Control de acceso', texto: 'Check-in en segundos: muestra foto, días restantes y bloquea membresías vencidas.' },
+  { Icono: IconoUsuarios, titulo: 'Socios y membresías', texto: 'Expediente con foto, mensualidades, paquetes por visitas, congelar y renovar en segundos.' },
+  { Icono: IconoCredencial, titulo: 'Credenciales y acceso', texto: 'Credencial con código de barras y tu logo; pantalla o torniquete en la entrada para que el socio pase solo.' },
+  { Icono: IconoCalendario, titulo: 'Clases con reservas', texto: 'Horarios semanales, cupo, lista de espera y asistencia de tus clases grupales.' },
   { Icono: IconoCaja, titulo: 'Caja por turnos', texto: 'Cada empleado abre y cierra su propio corte con gastos y efectivo esperado.' },
-  { Icono: IconoCarrito, titulo: 'Punto de venta', texto: 'Vende suplementos y bebidas con lector de código de barras e imprime ticket.' },
-  { Icono: IconoGrafica, titulo: 'Inventario y reportes', texto: 'Kardex de entradas y salidas, alerta de stock bajo y reporte de cada corte.' },
+  { Icono: IconoCarrito, titulo: 'Punto de venta e inventario', texto: 'Vende suplementos y bebidas con lector de código de barras; alerta de stock bajo.' },
+  { Icono: IconoWhatsApp, titulo: 'Recibos y avisos por WhatsApp', texto: 'Recibo digital en 3 diseños y recordatorio de vencimiento con un clic.' },
   { Icono: IconoEscudo, titulo: 'Roles y permisos', texto: 'Define qué puede ver, crear, editar o eliminar cada empleado en cada módulo.' },
   { Icono: IconoWifiOff, titulo: 'Funciona sin internet', texto: 'Tus datos viven en tu computadora. El internet solo se usa para validar la licencia.' },
 ];
@@ -41,7 +42,7 @@ const PASOS = [
 
 const PREGUNTAS = [
   { p: '¿Qué pasa si mi centro se queda sin internet?', r: 'Nada: FitControl trabaja con una base de datos en tu propia computadora y sigue operando al 100 %. Solo necesita conectarse de vez en cuando para validar la licencia (hasta 30 días sin internet).' },
-  { p: '¿Puedo usar mi licencia en varias computadoras?', r: 'Cada licencia se vincula a una sola computadora para evitar copias no autorizadas. Si necesitas más equipos, contrata una licencia adicional.' },
+  { p: '¿Puedo usar FitControl en varias computadoras?', r: 'Sí. En Pro y Vitalicio una computadora principal guarda los datos y otra más (por ejemplo, la de la entrada) trabaja con los mismos socios por tu red local. Si necesitas más, agregas computadoras extra a tu licencia.' },
   { p: '¿Qué pasa si cambio de computadora?', r: 'Escríbenos y liberamos tu licencia para que la actives en el equipo nuevo con la misma llave.' },
   { p: '¿Dónde se guardan los datos de mis socios?', r: 'En tu computadora, no en la nube. Tú tienes el control de tu información; te recomendamos hacer respaldos periódicos.' },
   { p: '¿Qué necesito para instalarlo?', r: 'Una computadora con Windows 10 u 11 y SQL Server Express (gratuito; te ayudamos a instalarlo). Para credenciales y tickets, cualquier impresora; para el check-in rápido, un lector de código de barras USB (opcional).' },
@@ -129,7 +130,7 @@ export default function LandingPage() {
               Administra tu centro de entrenamiento <span className="text-marca-500">sin complicaciones</span>
             </h1>
             <p className="text-lg text-slate-600 max-w-xl">
-              Para gimnasios, boxes, estudios, academias y cualquier centro fitness. Socios, accesos, caja, punto de venta e inventario en un solo programa. Cada peso registrado y cada empleado con sus propios permisos.
+              Para gimnasios, boxes, estudios, academias y cualquier centro fitness. Socios, accesos, clases, caja, punto de venta e inventario en un solo programa. Cada peso registrado y cada empleado con sus propios permisos.
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
               <a href="#precios" className={clasesBoton('primario', 'lg')}>Ver precios</a>
@@ -145,8 +146,16 @@ export default function LandingPage() {
           </div>
 
           <div className="lg:col-span-6">
-            <MaquetaApp />
+            <VentanaPrograma src="/capturas/recepcion.webp" alt="Pantalla de Recepción de FitControl con la ficha de una socia y los accesos del día" prioridad />
           </div>
+        </div>
+      </section>
+
+      {/* ================================================= El programa (capturas reales) */}
+      <section id="programa" className="scroll-mt-20 pb-16 sm:pb-24">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <EncabezadoSeccion etiqueta="El programa" titulo="Así se ve FitControl" texto="Pantallas reales del programa (con datos de ejemplo)." />
+          <GaleriaPantallas />
         </div>
       </section>
 
@@ -339,49 +348,54 @@ function EncabezadoSeccion({ etiqueta, titulo, texto }: { etiqueta: string; titu
   );
 }
 
-/** Ilustración de la app de escritorio hecha con HTML (se adapta a cualquier pantalla y no pesa). */
-function MaquetaApp() {
+const PANTALLAS = [
+  { id: 'recepcion', titulo: 'Recepción', texto: 'Escanea la credencial y ves foto, membresía y días restantes. Da acceso, renueva o cobra sin cambiar de pantalla.' },
+  { id: 'inicio', titulo: 'Resumen', texto: 'Socios activos, ingresos y visitas del día, la semana en una gráfica y los próximos cumpleaños.' },
+  { id: 'clases', titulo: 'Clases', texto: 'Agenda semanal con cupo, lista de espera y asistencia de cada clase.' },
+  { id: 'miembros', titulo: 'Socios', texto: 'Expediente de cada socio con su historial de membresías, recibos y datos de contacto.' },
+];
+
+function GaleriaPantallas() {
+  const [activa, setActiva] = useState(PANTALLAS[0].id);
+  const p = PANTALLAS.find((x) => x.id === activa) ?? PANTALLAS[0];
   return (
-    <div className="relative" aria-hidden="true">
-      <div className="absolute -inset-6 bg-gradient-to-tr from-marca-500/20 to-transparent rounded-[2rem] blur-2xl -z-10" />
-      <div className="rounded-2xl bg-white shadow-2xl shadow-tinta-900/10 ring-1 ring-slate-200 overflow-hidden">
-        <div className="h-8 flex items-center gap-1.5 px-3 bg-slate-100 border-b border-slate-200">
-          <span className="w-2.5 h-2.5 rounded-full bg-rose-400" /><span className="w-2.5 h-2.5 rounded-full bg-amber-400" /><span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-          <span className="ml-3 text-[10px] text-slate-500 font-medium">FitControl</span>
+    <div className="mt-10">
+      <div role="tablist" aria-label="Pantallas del programa" className="flex flex-wrap justify-center gap-2">
+        {PANTALLAS.map((x) => (
+          <button
+            key={x.id}
+            type="button"
+            role="tab"
+            aria-selected={x.id === activa}
+            onClick={() => setActiva(x.id)}
+            className={cx('rounded-full px-4 py-2 text-sm font-semibold transition',
+              x.id === activa ? 'bg-tinta-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200')}
+          >
+            {x.titulo}
+          </button>
+        ))}
+      </div>
+      <p className="mt-4 text-center text-slate-600 max-w-2xl mx-auto min-h-12">{p.texto}</p>
+      <div className="mt-6">
+        <VentanaPrograma src={`/capturas/${p.id}.webp`} alt={`Pantalla de ${p.titulo} de FitControl`} />
+      </div>
+    </div>
+  );
+}
+
+/** Captura real del programa dentro de un marco de ventana de Windows. */
+function VentanaPrograma({ src, alt, prioridad = false }: { src: string; alt: string; prioridad?: boolean }) {
+  return (
+    <div className="relative">
+      <div className="absolute -inset-6 bg-gradient-to-tr from-marca-500/20 to-transparent rounded-[2rem] blur-2xl -z-10" aria-hidden="true" />
+      <div className="rounded-xl bg-white shadow-2xl shadow-tinta-900/15 ring-1 ring-slate-200 overflow-hidden">
+        <div className="h-8 flex items-center justify-between px-3 bg-slate-100 border-b border-slate-200" aria-hidden="true">
+          <span className="flex items-center gap-2 text-[11px] font-medium text-slate-500">
+            <Image src="/logo.png" alt="" width={14} height={14} className="rounded-sm" /> FitControl
+          </span>
+          <span className="flex items-center gap-3 text-slate-400 text-xs"><span>—</span><span>▢</span><span>✕</span></span>
         </div>
-        <div className="flex text-[10px] sm:text-xs">
-          <div className="hidden sm:flex w-28 flex-col gap-1 bg-tinta-900 p-2.5">
-            {['Inicio', 'Socios', 'Accesos', 'Ventas', 'Caja', 'Reportes'].map((m, i) => (
-              <span key={m} className={cx('rounded-md px-2 py-1.5', i === 0 ? 'bg-marca-500 text-white font-semibold' : 'text-slate-400')}>{m}</span>
-            ))}
-          </div>
-          <div className="flex-1 bg-slate-50 p-3 sm:p-4 space-y-3">
-            <div className="grid grid-cols-3 gap-2">
-              {[['Socios activos', '184', 'text-tinta-900'], ['Ingresos hoy', '$4,250', 'text-emerald-600'], ['Visitas hoy', '67', 'text-marca-600']].map(([t, v, c]) => (
-                <div key={t} className="rounded-lg bg-white p-2 sm:p-2.5 ring-1 ring-slate-200">
-                  <p className="text-slate-500 truncate">{t}</p>
-                  <p className={cx('mt-0.5 text-sm sm:text-lg font-bold', c)}>{v}</p>
-                </div>
-              ))}
-            </div>
-            <div className="rounded-lg bg-white p-2.5 sm:p-3 ring-1 ring-slate-200">
-              <p className="font-semibold text-tinta-900 mb-2">Visitas de la semana</p>
-              <div className="flex items-end gap-1.5 h-16 sm:h-20">
-                {[45, 70, 55, 85, 65, 95, 40].map((h, i) => (
-                  <div key={i} className="flex-1 rounded-t bg-marca-500/80" style={{ height: `${h}%` }} />
-                ))}
-              </div>
-            </div>
-            <div className="rounded-lg bg-white ring-1 ring-slate-200 divide-y divide-slate-100">
-              {[['Ana Rodríguez', 'Acceso permitido', 'text-emerald-600'], ['Luis Herrera', 'Vence en 3 días', 'text-amber-600']].map(([n, e, c]) => (
-                <div key={n} className="flex items-center justify-between px-2.5 py-2">
-                  <span className="flex items-center gap-2 text-tinta-900"><span className="w-5 h-5 rounded-full bg-slate-200" />{n}</span>
-                  <span className={cx('font-semibold', c)}>{e}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        <Image src={src} alt={alt} width={2000} height={1194} priority={prioridad} sizes="(min-width: 1024px) 1100px, 100vw" className="w-full h-auto" />
       </div>
     </div>
   );
