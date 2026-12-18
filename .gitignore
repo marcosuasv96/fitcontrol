@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Scripts SQL de Supabase: se ejecutan a mano en el SQL Editor, no se suben al repositorio
+supabase/sql/
