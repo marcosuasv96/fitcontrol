@@ -46,10 +46,14 @@ Si despliegas la función antes del SQL, la activación falla con «servidor no 
 | Edición | Módulos | Usuarios | Actualizaciones |
 |---|---|---|---|
 | Lite | Socios, accesos, membresías, caja, reportes | 2 | Mientras pague |
-| Pro | Todo + punto de venta, inventario, roles | Ilimitados | Mientras pague |
+| Pro | Todo + clases con cupo, punto de venta, inventario, roles | Ilimitados | Mientras pague |
 | Vitalicio | Igual que Pro, nunca vence | Ilimitados | 12 meses desde la emisión (botón «Extender actualizaciones 12 meses») |
 
 Cada versión del programa lleva su fecha de compilación: si es posterior al fin del periodo de actualizaciones de una licencia, esa PC no la puede usar (debe quedarse en su versión o renovar actualizaciones).
+
+### 2c. Módulo de clases (`sql/03_modulo_clases.sql`)
+Agrega el módulo premium **clases** a Pro y Vitalicio. Solo ejecuta el SQL; **no** hace falta volver a desplegar la función.
+Las PCs lo reciben en su siguiente validación (o con **Validar ahora**).
 
 ### 3. Probar
 Activa una llave en la app de escritorio. En **Emisión de Licencias** deben aparecer la PC, la versión y "Última conexión: hace 1 min".

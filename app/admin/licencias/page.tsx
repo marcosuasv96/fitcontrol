@@ -6,7 +6,7 @@ import { useSesion } from '@/lib/sesion';
 import { useAvisos } from '@/components/avisos';
 import {
   type Licencia, type Plan, type EstadoLicencia, calcularExpiracion, diasRestantes, estadoDe, PRESENTACION_ESTADO,
-  NOMBRES_TIPO_PLAN, formatoFecha, formatoDinero, aInputFecha, haceCuanto, generarSerial, enlaceWhatsApp, mensajeEntregaLicencia, actualizacionesHasta,
+  NOMBRES_TIPO_PLAN, formatoFecha, formatoDinero, aInputFecha, haceCuanto, generarSerial, enlaceWhatsApp, mensajeEntregaLicencia, actualizacionesHasta, PRECIO_COMPUTADORA_EXTRA, cobroPorPeriodo,
 } from '@/lib/licencias';
 import {
   Boton, BotonIcono, Tarjeta, Insignia, EncabezadoPagina, EstadoVacio, Esqueleto, Modal, Campo, Entrada, Selector, Interruptor, Alerta, clasesBoton, cx,
@@ -39,6 +39,13 @@ const TEXTO_EVENTO: Record<string, string> = {
   LICENCIA_BLOQUEADA: 'Rechazada: suspendida',
 };
 
+/** «Cobra $798: plan $649 + 1 computadora extra $149.» */
+function textoCobro(l: Licencia) {
+  const c = cobroPorPeriodo(l);
+  if (!c.extras || !c.porExtra) return `Cobra ${formatoDinero(c.plan)}.`;
+  return `Cobra ${formatoDinero(c.total)}: plan ${formatoDinero(c.plan)} + ${c.extras} ${c.extras === 1 ? 'computadora extra' : 'computadoras extra'} ${formatoDinero(c.extras * c.porExtra)}.`;
+}
+
 export default function LicenciasPage() {
   const { puedeEditar, puedeBorrar } = useSesion();
   const { avisar, confirmar } = useAvisos();
@@ -57,7 +64,7 @@ export default function LicenciasPage() {
 
   const cargar = useCallback(async () => {
     const [lic, cli, pln] = await Promise.all([
-      supabase.from('licencias').select('*, clientes(nombre_empresa, telefono), planes(nombre, tipo_plan, precio, meses_actualizaciones)').order('fecha_emision', { ascending: false }),
+      supabase.from('licencias').select('*, clientes(nombre_empresa, telefono), planes(nombre, tipo_plan, precio, meses_actualizaciones, max_estaciones)').order('fecha_emision', { ascending: false }),
       supabase.from('clientes').select('id, nombre_empresa, telefono').order('nombre_empresa'),
       supabase.from('planes').select('*').order('precio'),
     ]);
@@ -133,7 +140,7 @@ export default function LicenciasPage() {
     const nueva = calcularExpiracion(l.planes.tipo_plan, actual > new Date() ? actual : new Date());
     const ok = await confirmar({
       titulo: 'Renovar licencia',
-      mensaje: `Se sumará un periodo ${NOMBRES_TIPO_PLAN[l.planes.tipo_plan].toLowerCase()} (${formatoDinero(Number(l.planes.precio))}).\n\nNuevo término: ${formatoFecha(nueva.toISOString())}\n\nLa PC del cliente tomará la nueva fecha en su próxima validación.`,
+      mensaje: `Se sumará un periodo ${NOMBRES_TIPO_PLAN[l.planes.tipo_plan].toLowerCase()}.\n\n${textoCobro(l)}\n\nNuevo término: ${formatoFecha(nueva.toISOString())}\n\nLa PC del cliente tomará la nueva fecha en su próxima validación.`,
       textoConfirmar: 'Renovar',
     });
     if (ok) await actualizar(l.id, { fecha_expiracion: nueva.toISOString(), esta_activa: true }, `Renovada hasta ${formatoFecha(nueva.toISOString())}`);
@@ -150,6 +157,24 @@ export default function LicenciasPage() {
       textoConfirmar: 'Extender 12 meses',
     });
     if (ok) await actualizar(l.id, { actualizaciones_hasta: nueva.toISOString() }, `Actualizaciones hasta ${formatoFecha(nueva.toISOString())}`);
+  };
+
+  // Computadoras extra compradas aparte (+$149/mes en Pro o +$2,490 único en Vitalicio)
+  const cambiarEstacionesExtra = async (l: Licencia, delta: 1 | -1) => {
+    const extra = Math.max(0, (l.estaciones_extra ?? 0) + delta);
+    const total = 1 + (l.planes?.max_estaciones ?? 0) + extra;
+    const tipo = l.planes?.tipo_plan;
+    const precio = tipo ? PRECIO_COMPUTADORA_EXTRA[tipo] : 0;
+    const cobro = !tipo ? ''
+      : delta < 0 ? (tipo === 'permanente' ? '\n\nEl pago único de la computadora extra no se reembolsa automáticamente.' : `\n\nDesde la próxima renovación se cobrará ${formatoDinero(cobroPorPeriodo({ planes: l.planes, estaciones_extra: extra }).total)} por periodo.`)
+      : tipo === 'permanente' ? `\n\nCobra ${formatoDinero(precio)} (pago único) antes de agregarla.`
+      : `\n\nCobra ${formatoDinero(precio)} por la computadora extra en este periodo. En cada renovación se cobrará ${formatoDinero(cobroPorPeriodo({ planes: l.planes, estaciones_extra: extra }).total)} (${NOMBRES_TIPO_PLAN[tipo].toLowerCase()}).`;
+    const ok = await confirmar({
+      titulo: delta > 0 ? 'Agregar computadora' : 'Quitar computadora',
+      mensaje: `${l.clientes?.nombre_empresa ?? 'El cliente'} podrá usar FitControl en ${total} ${total === 1 ? 'computadora' : 'computadoras'} (la principal y ${total - 1} ${total - 1 === 1 ? 'estación' : 'estaciones'}).${cobro}\n\nLa PC principal lo toma en su próxima validación o con «Validar ahora».${delta < 0 ? ' Si hay más estaciones conectadas que lugares, queda fuera la que lleva más tiempo sin conectarse.' : ''}`,
+      textoConfirmar: delta > 0 ? 'Agregar' : 'Quitar',
+    });
+    if (ok) await actualizar(l.id, { estaciones_extra: extra }, `${total} computadoras permitidas`);
   };
 
   const liberar = async (l: Licencia) => {
@@ -320,6 +345,7 @@ export default function LicenciasPage() {
         onExtenderActualizaciones={extenderActualizaciones}
         onAlternar={alternarEstado}
         onLiberar={liberar}
+        onEstacionesExtra={cambiarEstacionesExtra}
         onEditar={(l) => setFormulario({ modo: 'editar', licencia: l })}
         onEliminar={eliminar}
       />
@@ -383,7 +409,7 @@ function esPermanente(l: Licencia) {
   return l.planes?.tipo_plan === 'permanente';
 }
 
-function PanelDetalle({ licencia: l, onCerrar, puedeEditar, puedeBorrar, onRenovar, onExtenderActualizaciones, onAlternar, onLiberar, onEditar, onEliminar }: {
+function PanelDetalle({ licencia: l, onCerrar, puedeEditar, puedeBorrar, onRenovar, onExtenderActualizaciones, onAlternar, onLiberar, onEstacionesExtra, onEditar, onEliminar }: {
   licencia: Licencia | null;
   onCerrar: () => void;
   puedeEditar: boolean;
@@ -392,6 +418,7 @@ function PanelDetalle({ licencia: l, onCerrar, puedeEditar, puedeBorrar, onRenov
   onExtenderActualizaciones: (l: Licencia) => void;
   onAlternar: (l: Licencia) => void;
   onLiberar: (l: Licencia) => void;
+  onEstacionesExtra: (l: Licencia, delta: 1 | -1) => void;
   onEditar: (l: Licencia) => void;
   onEliminar: (l: Licencia) => void;
 }) {
@@ -429,7 +456,14 @@ function PanelDetalle({ licencia: l, onCerrar, puedeEditar, puedeBorrar, onRenov
           <Dato titulo="Equipo">{l.hardware_id ? (l.equipo_nombre ?? 'PC vinculada') : 'Sin activar'}</Dato>
           <Dato titulo="Última conexión">{haceCuanto(l.ultima_validacion) ?? '—'}</Dato>
           <Dato titulo="Versión del programa">{l.version_app ? `v${l.version_app}` : '—'}</Dato>
-          <Dato titulo="Precio del plan">{l.planes ? formatoDinero(Number(l.planes.precio)) : '—'}</Dato>
+          <Dato titulo="Computadoras">{(() => {
+            const plan = l.planes?.max_estaciones ?? 0, extra = l.estaciones_extra ?? 0;
+            return `${1 + plan + extra}${extra ? ` (${extra} extra)` : ''}`;
+          })()}</Dato>
+          <Dato titulo={l.planes?.tipo_plan === 'permanente' ? 'Precio del plan' : 'Cobro por periodo'}>{l.planes ? (() => {
+            const c = cobroPorPeriodo(l);
+            return c.extras && c.porExtra ? `${formatoDinero(c.total)} (incluye ${c.extras} extra)` : formatoDinero(c.plan);
+          })() : '—'}</Dato>
           <Dato titulo="Actualizaciones hasta">{esPermanente(l) || l.actualizaciones_hasta
             ? formatoFecha(actualizacionesHasta(l).toISOString())
             : 'Mientras esté vigente'}</Dato>
@@ -460,6 +494,8 @@ function PanelDetalle({ licencia: l, onCerrar, puedeEditar, puedeBorrar, onRenov
                 Liberar equipo (cambio de PC)
               </Boton>
             )}
+            <Boton variante="secundario" onClick={() => onEstacionesExtra(l, 1)}>+ Computadora extra</Boton>
+            <Boton variante="secundario" onClick={() => onEstacionesExtra(l, -1)} disabled={!(l.estaciones_extra ?? 0)}>− Computadora extra</Boton>
             <a
               href={enlaceWhatsApp(l.clientes?.telefono, mensajeEntregaLicencia(l.clientes?.nombre_empresa ?? '', l.clave_licencia, formatoFecha(l.fecha_expiracion)))}
               target="_blank"
