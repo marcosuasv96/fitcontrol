@@ -20,6 +20,20 @@ export const SUFIJO_PRECIO: Record<TipoPlan, string> = {
   permanente: 'pago único',
 };
 
+/** Módulos premium que dependen del plan; el resto va incluido en todas las ediciones. */
+export type ModuloPremium = 'clases' | 'ventas' | 'inventario' | 'roles' | 'whatsapp';
+
+export const MODULOS_PREMIUM: { id: ModuloPremium; nombre: string; descripcion: string }[] = [
+  { id: 'clases', nombre: 'Clases con cupo', descripcion: 'Agenda semanal, reservas, lista de espera y asistencia.' },
+  { id: 'ventas', nombre: 'Punto de venta', descripcion: 'Venta de productos con código de barras y ticket.' },
+  { id: 'inventario', nombre: 'Inventario', descripcion: 'Productos, stock, entradas, salidas y kardex.' },
+  { id: 'roles', nombre: 'Roles y permisos', descripcion: 'Roles personalizados con permisos por módulo.' },
+  { id: 'whatsapp', nombre: 'WhatsApp', descripcion: 'Recordatorios a socios y recibos digitales enviados por WhatsApp.' },
+];
+
+/** Lo que incluyen TODAS las ediciones (se muestra en la página pública). */
+export const MODULOS_BASE = ['Socios y membresías', 'Control de acceso', 'Credenciales', 'Caja por turnos', 'Reportes'];
+
 export interface Plan {
   id: number;
   nombre: string;
@@ -27,6 +41,17 @@ export interface Plan {
   precio: number;
   tipo_plan: TipoPlan;
   esta_disponible: boolean;
+  modulos: ModuloPremium[];
+  max_usuarios: number | null;          // null = ilimitados
+  max_estaciones?: number;              // computadoras adicionales conectadas al servidor (0 = solo una)
+  meses_actualizaciones: number | null; // null = mientras la licencia esté vigente
+  incluye_soporte: boolean;
+}
+
+export function textoActualizaciones(p: Pick<Plan, 'meses_actualizaciones'>) {
+  if (p.meses_actualizaciones == null) return 'Actualizaciones mientras esté vigente';
+  if (p.meses_actualizaciones === 0) return 'Sin actualizaciones';
+  return `${p.meses_actualizaciones} meses de actualizaciones`;
 }
 
 export interface Cliente {
@@ -50,8 +75,39 @@ export interface Licencia {
   ultima_validacion: string | null;
   version_app: string | null;
   equipo_nombre: string | null;
+  actualizaciones_hasta: string | null;
+  estaciones_extra?: number;            // computadoras compradas aparte (se suman a las del plan)
   clientes: { nombre_empresa: string; telefono: string | null } | null;
-  planes: { nombre: string; tipo_plan: TipoPlan; precio: number } | null;
+  planes: { nombre: string; tipo_plan: TipoPlan; precio: number; meses_actualizaciones: number | null; max_estaciones?: number } | null;
+}
+
+/**
+ * Precio de cada computadora extra (estación) según la vigencia del plan: $149 al mes; el anual con 2 meses
+ * gratis, como los planes; en Vitalicio (permanente) es un solo pago al agregarla.
+ */
+export const PRECIO_COMPUTADORA_EXTRA: Record<TipoPlan, number> = {
+  mensual: 149, trimestral: 447, semestral: 894, anual: 1490, permanente: 2490,
+};
+
+/** Lo que se cobra en cada renovación: plan + computadoras extra (en Vitalicio las extra no se renuevan). */
+export function cobroPorPeriodo(l: Pick<Licencia, 'planes' | 'estaciones_extra'>) {
+  const plan = Number(l.planes?.precio ?? 0);
+  const extras = l.estaciones_extra ?? 0;
+  const tipo = l.planes?.tipo_plan;
+  const porExtra = tipo && tipo !== 'permanente' ? PRECIO_COMPUTADORA_EXTRA[tipo] : 0;
+  return { plan, extras, porExtra, total: plan + extras * porExtra };
+}
+
+/** Igual que la Edge Function: fecha manual > meses desde la emisión > vigencia de la licencia. */
+export function actualizacionesHasta(l: Pick<Licencia, 'actualizaciones_hasta' | 'fecha_emision' | 'fecha_expiracion' | 'planes'>) {
+  if (l.actualizaciones_hasta) return new Date(l.actualizaciones_hasta);
+  const meses = l.planes?.meses_actualizaciones;
+  if (meses != null) {
+    const f = new Date(l.fecha_emision);
+    f.setMonth(f.getMonth() + meses);
+    return f;
+  }
+  return new Date(l.fecha_expiracion);
 }
 
 /** Fecha de término según el tipo de plan, contando a partir de "desde". */
